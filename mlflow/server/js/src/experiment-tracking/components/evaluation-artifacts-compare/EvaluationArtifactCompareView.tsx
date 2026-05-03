@@ -18,22 +18,21 @@ import {
   useDesignSystemTheme,
 } from '@databricks/design-system';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import type { EvaluationDataReduxState } from '../../reducers/EvaluationDataReducer';
+import { useDispatch } from 'react-redux';
 import type { ExperimentPageViewState } from '../experiment-page/models/ExperimentPageViewState';
 import type { RunRowType } from '../experiment-page/utils/experimentPage.row-types';
 import { EvaluationArtifactCompareTable } from './components/EvaluationArtifactCompareTable';
 import { useEvaluationArtifactColumns } from './hooks/useEvaluationArtifactColumns';
 import { useEvaluationArtifactTableData } from './hooks/useEvaluationArtifactTableData';
 import { useEvaluationArtifactTables } from './hooks/useEvaluationArtifactTables';
+import { useEvaluationArtifactDataFetch } from './hooks/useEvaluationArtifactDataFetch';
 import type { RunDatasetWithTags, UpdateExperimentViewStateFn } from '../../types';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { PreviewSidebar } from '../../../common/components/PreviewSidebar';
 import { useEvaluationArtifactViewState } from './hooks/useEvaluationArtifactViewState';
 import { useEvaluationArtifactWriteBack } from './hooks/useEvaluationArtifactWriteBack';
 import { PromptEngineeringContextProvider } from './contexts/PromptEngineeringContext';
-import type { ReduxState, ThunkDispatch } from '../../../redux-types';
-import { getEvaluationTableArtifact } from '../../actions';
+import type { ThunkDispatch } from '../../../redux-types';
 import Utils from '../../../common/utils/Utils';
 import {
   DEFAULT_PROMPTLAB_OUTPUT_COLUMN,
@@ -50,7 +49,6 @@ import { useUpdateExperimentViewUIState } from '../experiment-page/contexts/Expe
 import { useToggleRowVisibilityCallback } from '../experiment-page/hooks/useToggleRowVisibilityCallback';
 import { RUNS_VISIBILITY_MODE } from '../experiment-page/models/ExperimentPageUIState';
 import { FormattedJsonDisplay } from '@mlflow/mlflow/src/common/components/JsonFormatting';
-import { EvaluationTableParseError } from '../../sdk/EvaluationArtifactService';
 
 const MAX_RUNS_TO_COMPARE = 10;
 
@@ -123,12 +121,6 @@ const EvaluationArtifactCompareViewImpl = ({
     [setGroupByCols],
   );
 
-  const visibleRunsUuids = useMemo(() => visibleRuns.map(({ runUuid }) => runUuid), [visibleRuns]);
-
-  const { evaluationArtifactsByRunUuid, evaluationPendingDataByRunUuid, evaluationDraftInputValues } = useSelector(
-    ({ evaluationData }: ReduxState) => evaluationData,
-  );
-
   const { tables, tablesByRun, noEvalTablesLogged } = useEvaluationArtifactTables(visibleRuns);
 
   // Select the first table by default
@@ -138,14 +130,16 @@ const EvaluationArtifactCompareViewImpl = ({
     }
   }, [tables, setSelectedTables, selectedTables.length]);
 
-  const isLoading = useSelector(({ evaluationData, modelGateway }: ReduxState) => {
-    const gatewayRoutesLoading = modelGateway.modelGatewayRoutesLoading.loading;
-    return (
-      gatewayRoutesLoading ||
-      visibleRunsUuids.some((uuid) =>
-        selectedTables.some((table) => evaluationData.evaluationArtifactsLoadingByRunUuid[uuid]?.[table]),
-      )
-    );
+  const {
+    visibleRunsUuids,
+    evaluationArtifactsByRunUuid,
+    evaluationPendingDataByRunUuid,
+    evaluationDraftInputValues,
+    isLoadingArtifacts,
+  } = useEvaluationArtifactDataFetch({
+    visibleRuns,
+    selectedTables,
+    tablesByRun,
   });
 
   const { columns, imageColumns } = useEvaluationArtifactColumns(
@@ -190,33 +184,10 @@ const EvaluationArtifactCompareViewImpl = ({
     }
   }, [setGroupByCols, visibleRuns]);
 
-  // For every run, load its selected tables
-  useEffect(() => {
-    if (!selectedTables.length) {
-      return;
-    }
-    for (const run of visibleRuns) {
-      if (!run) {
-        continue;
-      }
-      const tablesToFetch = (tablesByRun[run.runUuid] || []).filter((table) => selectedTables.includes(table));
-      for (const table of tablesToFetch) {
-        dispatch(getEvaluationTableArtifact(run.runUuid, table, false)).catch((e) => {
-          if (e instanceof EvaluationTableParseError) {
-            // In case of table parse errors, just display the error to the user without propagating it upstream
-            Utils.displayGlobalErrorNotification(e.message);
-          } else {
-            Utils.logErrorAndNotifyUser(e.message || e);
-          }
-        });
-      }
-    }
-  }, [visibleRuns, dispatch, selectedTables, tablesByRun]);
-
   // Table is ready to use if it's loaded, at least one table and at least one run is selected
   const areTablesSelected = selectedTables.length > 0;
   const areRunsSelected = visibleRuns.length > 0;
-  const isViewConfigured = !isLoading && areTablesSelected && areRunsSelected;
+  const isViewConfigured = !isLoadingArtifacts && areTablesSelected && areRunsSelected;
 
   const filteredRows = useMemo(() => {
     const trimmedFilterLowerCase = debouncedFilter.trim().toLowerCase();
@@ -241,7 +212,7 @@ const EvaluationArtifactCompareViewImpl = ({
 
   // Make sure that there's at least one "group by" column selected
   useEffect(() => {
-    if (isLoading || userDeselectedAllColumns) {
+    if (isLoadingArtifacts || userDeselectedAllColumns) {
       return;
     }
     const noColumnsSelected = groupByCols.length < 1;
@@ -256,7 +227,7 @@ const EvaluationArtifactCompareViewImpl = ({
       setGroupByCols(groupByColumnCandidates);
     }
   }, [
-    isLoading,
+    isLoadingArtifacts,
     userDeselectedAllColumns,
     groupByCols,
     outputColumn,
@@ -410,7 +381,7 @@ const EvaluationArtifactCompareViewImpl = ({
             </span>
           </Tooltip>
         </div>
-        {isLoading ? (
+        {isLoadingArtifacts ? (
           <LegacySkeleton />
         ) : (
           <>

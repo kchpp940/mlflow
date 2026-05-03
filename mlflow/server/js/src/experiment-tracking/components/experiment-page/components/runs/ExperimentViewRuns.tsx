@@ -38,6 +38,11 @@ import { useLoggedModelsForExperimentRunsTable } from '../../hooks/useLoggedMode
 import { ExperimentViewRunsRequestError } from '../ExperimentViewRunsRequestError';
 import { useLoggedModelsForExperimentRunsTableV2 } from '../../hooks/useLoggedModelsForExperimentRunsTableV2';
 import { useResizableMaxWidth } from '@mlflow/mlflow/src/shared/web-shared/hooks/useResizableMaxWidth';
+import {
+  isComparingRuns,
+  shouldShowChartsCompare,
+  shouldShowArtifactCompare,
+} from '../../utils/experimentPage.compare-utils';
 
 export interface ExperimentViewRunsOwnProps {
   isLoading: boolean;
@@ -136,7 +141,7 @@ export const ExperimentViewRuns = React.memo((props: ExperimentViewRunsProps) =>
   // In new view state model, runs state is in the uiState instead of the searchFacetsState.
   const { runsPinned, runsExpanded, runsHidden, runListHidden } = uiState;
 
-  const isComparingRuns = compareRunsMode !== 'TABLE';
+  const comparingRuns = isComparingRuns(compareRunsMode);
 
   const updateViewState = useCallback<UpdateExperimentViewStateFn>(
     (newPartialViewState) => setViewState((currentViewState) => ({ ...currentViewState, ...newPartialViewState })),
@@ -298,7 +303,7 @@ export const ExperimentViewRuns = React.memo((props: ExperimentViewRunsProps) =>
             display: 'flex',
           }}
         >
-          {isComparingRuns ? (
+          {comparingRuns ? (
             <ExperimentViewRunsTableResizer
               onResize={setTableAreaWidth}
               runListHidden={runListHidden}
@@ -310,7 +315,7 @@ export const ExperimentViewRuns = React.memo((props: ExperimentViewRunsProps) =>
           ) : (
             tableElement
           )}
-          {compareRunsMode === 'CHART' && (
+          {shouldShowChartsCompare(compareRunsMode) && (
             <RunsCompare
               isLoading={isLoadingRuns}
               comparedRuns={visibleRuns}
@@ -328,7 +333,7 @@ export const ExperimentViewRuns = React.memo((props: ExperimentViewRunsProps) =>
               minWidth={CHARTS_MIN_WIDTH}
             />
           )}
-          {compareRunsMode === 'ARTIFACT' && (
+          {shouldShowArtifactCompare(compareRunsMode) && (
             <EvaluationArtifactCompareView
               comparedRuns={visibleRuns}
               viewState={viewState}
