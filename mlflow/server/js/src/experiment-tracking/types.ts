@@ -381,6 +381,64 @@ export type RunLoggedArtifactsDeclaration = {
   type: RunLoggedArtifactType;
 }[];
 
+export enum MetricComparisonType {
+  HIGHER_IS_BETTER = 'HIGHER_IS_BETTER',
+  LOWER_IS_BETTER = 'LOWER_IS_BETTER',
+  NEUTRAL = 'NEUTRAL',
+}
+
+export interface MetricComparison {
+  key: string;
+  valuesByRunUuid: Record<string, number | null>;
+  bestRunUuid?: string;
+  comparisonType: MetricComparisonType;
+  delta: { runUuid: string; value: number; percentage: number }[];
+}
+
+export interface ParamComparison {
+  key: string;
+  valuesByRunUuid: Record<string, string | null>;
+  hasDifferences: boolean;
+}
+
+export interface EvaluationTableMetricSummary {
+  columnName: string;
+  valuesByRunUuid: Record<string, { mean: number; min: number; max: number; std: number }>;
+}
+
+export interface EvaluationTableSummary {
+  tablePath: string;
+  rowCount: number;
+  columnCount: number;
+  numericColumns: string[];
+  metricSummaries: EvaluationTableMetricSummary[];
+}
+
+export interface RunEvaluationSummary {
+  runUuid: string;
+  metrics: Record<string, number | null>;
+  params: Record<string, string | null>;
+  evaluationTables: EvaluationTableSummary[];
+}
+
+export interface ModelEvaluationSummary {
+  runUuids: string[];
+  metricComparisons: MetricComparison[];
+  paramComparisons: ParamComparison[];
+  evaluationTableSummaries: Record<string, EvaluationTableSummary[]>;
+  commonMetrics: string[];
+  differingParams: string[];
+  isLoading: boolean;
+  error?: string;
+}
+
+export interface ModelEvaluationSummaryConfig {
+  maxMetricsToShow?: number;
+  maxParamsToShow?: number;
+  metricComparisonTypes?: Record<string, MetricComparisonType>;
+  includeEvaluationTables?: boolean;
+}
+
 // "MODELS", "EVAL_RESULTS", "DATASETS", and "LABELING_SESSIONS" are the not real legacy view modes, they are used to navigate to the
 // corresponding tabs on the experiment page.
 export type ExperimentViewRunsCompareMode =
@@ -391,7 +449,8 @@ export type ExperimentViewRunsCompareMode =
   | 'MODELS'
   | 'EVAL_RESULTS'
   | 'DATASETS'
-  | 'LABELING_SESSIONS';
+  | 'LABELING_SESSIONS'
+  | 'SUMMARY';
 
 /**
  * Describes a section of the compare runs view
