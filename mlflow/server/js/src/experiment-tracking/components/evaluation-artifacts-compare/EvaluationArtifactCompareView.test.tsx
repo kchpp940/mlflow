@@ -178,10 +178,12 @@ describe('EvaluationArtifactCompareView', () => {
     comparedRuns = SAMPLE_COMPARED_RUNS,
     mockState = SAMPLE_STATE,
     viewState = new ExperimentPageViewState(),
+    disabled = false,
   }: {
     viewState?: ExperimentPageViewState;
     mockState?: EvaluationDataReduxState;
     comparedRuns?: RunRowType[];
+    disabled?: boolean;
   } = {}) => {
     const mockStore = configureStore([thunk, promiseMiddleware()])({
       evaluationData: mockState,
@@ -201,6 +203,7 @@ describe('EvaluationArtifactCompareView', () => {
               updateViewState={updateViewStateMock}
               viewState={viewState}
               onDatasetSelected={() => {}}
+              disabled={disabled}
             />
           </DesignSystemProvider>
         </Provider>
@@ -588,5 +591,107 @@ describe('EvaluationArtifactCompareView', () => {
     expect(within(screen.getByRole('listbox')).queryByLabelText('col_group_2')).toBeInTheDocument();
     expect(within(screen.getByRole('listbox')).queryByLabelText('col_group_2')).not.toBeChecked();
     expect(within(screen.getByRole('listbox')).queryByLabelText('col_output')).not.toBeInTheDocument();
+  });
+
+  describe('Compare view stability contracts', () => {
+    describe('GroupBy disabled state', () => {
+      test('shows disabled message and does not request artifacts when GroupBy is enabled', async () => {
+        jest.mocked(getEvaluationTableArtifact).mockClear();
+
+        const { renderResult } = mountTestComponent({ disabled: true });
+
+        expect(renderResult.getByText('Evaluation not available when grouping is enabled')).toBeInTheDocument();
+        expect(renderResult.getByText('Disable run grouping in order to access the evaluation view')).toBeInTheDocument();
+        expect(getEvaluationTableArtifact).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('Artifact request timing', () => {
+      beforeEach(() => {
+        jest.mocked(getEvaluationTableArtifact).mockClear();
+      });
+
+      test('does not request artifacts when no table selected from dropdown', async () => {
+        const runsWithDifferentTables = [
+          {
+            runUuid: 'run_x',
+            tags: {
+              [MLFLOW_LOGGED_ARTIFACTS_TAG]: {
+                key: MLFLOW_LOGGED_ARTIFACTS_TAG,
+                value: '[{"path":"/table_x.json","type":"table"}]',
+              },
+            },
+          },
+          {
+            runUuid: 'run_y',
+            tags: {
+              [MLFLOW_LOGGED_ARTIFACTS_TAG]: {
+                key: MLFLOW_LOGGED_ARTIFACTS_TAG,
+                value: '[{"path":"/table_y.json","type":"table"}]',
+              },
+            },
+          },
+        ] as any;
+
+        const emptyState = {
+          ...SAMPLE_STATE,
+          evaluationArtifactsByRunUuid: {},
+        };
+
+        const { renderResult } = mountTestComponent({
+          comparedRuns: runsWithDifferentTables,
+          mockState: emptyState,
+        });
+
+        await waitFor(() => {
+          expect(renderResult.getByTestId('dropdown-tables')).toBeInTheDocument();
+        });
+
+        expect(getEvaluationTableArtifact).not.toHaveBeenCalled();
+      });
+
+      test('only requests artifacts after table is selected from dropdown', async () => {
+        const runsWithDifferentTables = [
+          {
+            runUuid: 'run_x',
+            tags: {
+              [MLFLOW_LOGGED_ARTIFACTS_TAG]: {
+                key: MLFLOW_LOGGED_ARTIFACTS_TAG,
+                value: '[{"path":"/table_x.json","type":"table"}]',
+              },
+            },
+          },
+          {
+            runUuid: 'run_y',
+            tags: {
+              [MLFLOW_LOGGED_ARTIFACTS_TAG]: {
+                key: MLFLOW_LOGGED_ARTIFACTS_TAG,
+                value: '[{"path":"/table_y.json","type":"table"}]',
+              },
+            },
+          },
+        ] as any;
+
+        const emptyState = {
+          ...SAMPLE_STATE,
+          evaluationArtifactsByRunUuid: {},
+        };
+
+        const { renderResult } = mountTestComponent({
+          comparedRuns: runsWithDifferentTables,
+          mockState: emptyState,
+        });
+
+        await waitFor(() => {
+          expect(renderResult.getByTestId('dropdown-tables')).toBeInTheDocument();
+        });
+
+        await userEvent.click(renderResult.getByTestId('dropdown-tables'));
+        await userEvent.click(within(screen.getByRole('listbox')).getByLabelText('/table_x.json'));
+
+        expect(getEvaluationTableArtifact).toHaveBeenCalledWith('run_x', '/table_x.json', false);
+        expect(getEvaluationTableArtifact).not.toHaveBeenCalledWith('run_y', '/table_y.json', false);
+      });
+    });
   });
 });
