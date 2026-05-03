@@ -28,7 +28,6 @@ import {
   ChartLineIcon,
   TableIcon,
   XCircleFillIcon,
-  CheckCircleIcon,
 } from '@databricks/design-system';
 import { Theme } from '@emotion/react';
 
@@ -229,21 +228,6 @@ export const ExperimentViewRunsControlsFilters = React.memo(
                   }
                 >
                   <TableIcon />
-                </Tooltip>
-              }
-            />
-            <SegmentedControlButton
-              value="SUMMARY"
-              icon={
-                <Tooltip
-                  componentId="mlflow.experiment_page.mode.summary"
-                  content={intl.formatMessage({
-                    defaultMessage: 'Model evaluation summary',
-                    description:
-                      'A tooltip for the view mode switcher in the experiment view, corresponding to model evaluation summary view',
-                  })}
-                >
-                  <CheckCircleIcon />
                 </Tooltip>
               }
             />

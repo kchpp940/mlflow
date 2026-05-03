@@ -38,8 +38,6 @@ import { useLoggedModelsForExperimentRunsTable } from '../../hooks/useLoggedMode
 import { ExperimentViewRunsRequestError } from '../ExperimentViewRunsRequestError';
 import { useLoggedModelsForExperimentRunsTableV2 } from '../../hooks/useLoggedModelsForExperimentRunsTableV2';
 import { useResizableMaxWidth } from '@mlflow/mlflow/src/shared/web-shared/hooks/useResizableMaxWidth';
-import { ModelEvaluationSummaryView } from '../../../runs-compare/ModelEvaluationSummaryView';
-import { useModelEvaluationSummary } from '../../../runs-compare/hooks/useModelEvaluationSummary';
 
 export interface ExperimentViewRunsOwnProps {
   isLoading: boolean;
@@ -240,11 +238,6 @@ export const ExperimentViewRuns = React.memo((props: ExperimentViewRunsProps) =>
   const autoRefreshEnabled = uiState.autoRefreshEnabled && isTabActive;
   const usingGroupedValuesInCharts = uiState.useGroupedValuesInCharts ?? true;
 
-  const { summary: evaluationSummary, isLoading: evaluationSummaryLoading } = useModelEvaluationSummary({
-    comparedRuns: visibleRuns,
-    enabled: compareRunsMode === 'SUMMARY',
-  });
-
   const tableElement =
     requestError instanceof Error && !isLoadingRuns ? (
       <ExperimentViewRunsRequestError error={requestError} />
@@ -342,13 +335,6 @@ export const ExperimentViewRuns = React.memo((props: ExperimentViewRunsProps) =>
               updateViewState={updateViewState}
               onDatasetSelected={datasetSelected}
               disabled={Boolean(uiState.groupBy)}
-            />
-          )}
-          {compareRunsMode === 'SUMMARY' && (
-            <ModelEvaluationSummaryView
-              summary={evaluationSummary}
-              comparedRuns={visibleRuns}
-              isLoading={evaluationSummaryLoading || isLoadingRuns}
             />
           )}
           {notificationContainer}
