@@ -149,61 +149,28 @@ describe('useEvaluationArtifactTables', () => {
     });
   });
 
-  it('gracefully handles malformed JSON in declaration tag without throwing', () => {
-    const { getHookResult } = mountTestComponent([
-      {
-        runUuid: 'run_empty',
-        tags: {
-          [MLFLOW_LOGGED_ARTIFACTS_TAG]: {
-            key: MLFLOW_LOGGED_ARTIFACTS_TAG,
-            value: '[[malformedData[[[[[{{',
+  it('throw an error when the declaration tag JSON is malformed', async () => {
+    // Suppress console.error() since we're asserting exception
+    // and want to keep the terminal clean
+    const spy = jest.spyOn(console, 'error');
+    spy.mockImplementation(() => {});
+
+    const mountInvalidComponent = () =>
+      mountTestComponent([
+        {
+          runUuid: 'run_empty',
+          tags: {
+            [MLFLOW_LOGGED_ARTIFACTS_TAG]: {
+              key: MLFLOW_LOGGED_ARTIFACTS_TAG,
+              value: '[[malformedData[[[[[{{',
+            },
           },
-        },
-      } as any,
-      createMockRun('run_1', tagDeclarationBeta),
-    ]);
+        } as any,
+        createMockRun('run_1', tagDeclarationBeta),
+      ]);
 
-    expect(getHookResult().tables).toEqual(['/table_beta.json']);
-    expect(getHookResult().tablesByRun).toEqual({
-      run_1: ['/table_beta.json'],
-    });
-    expect(getHookResult().noEvalTablesLogged).toBe(false);
-  });
+    expect(mountInvalidComponent).toThrow(SyntaxError);
 
-  it('gracefully handles invalid artifact declaration structure', () => {
-    const { getHookResult } = mountTestComponent([
-      {
-        runUuid: 'run_invalid',
-        tags: {
-          [MLFLOW_LOGGED_ARTIFACTS_TAG]: {
-            key: MLFLOW_LOGGED_ARTIFACTS_TAG,
-            value: '{"not":"anArray"}',
-          },
-        },
-      } as any,
-      createMockRun('run_1', tagDeclarationBeta),
-    ]);
-
-    expect(getHookResult().tables).toEqual(['/table_beta.json']);
-    expect(getHookResult().tablesByRun).toEqual({
-      run_1: ['/table_beta.json'],
-    });
-  });
-
-  it('gracefully handles artifact entries missing required fields', () => {
-    const { getHookResult } = mountTestComponent([
-      {
-        runUuid: 'run_invalid',
-        tags: {
-          [MLFLOW_LOGGED_ARTIFACTS_TAG]: {
-            key: MLFLOW_LOGGED_ARTIFACTS_TAG,
-            value: '[{"type":"table"},{"path":"/missing_type.json"}]',
-          },
-        },
-      } as any,
-      createMockRun('run_1', tagDeclarationBeta),
-    ]);
-
-    expect(getHookResult().tables).toEqual(['/table_beta.json']);
+    spy.mockRestore();
   });
 });

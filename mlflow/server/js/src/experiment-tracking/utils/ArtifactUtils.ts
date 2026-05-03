@@ -78,25 +78,42 @@ export class ArtifactNode {
 
 /**
  * Extracts the list of tables logged in the run from the run tags.
+ * This function uses defensive parsing logic that gracefully handles malformed
+ * logged artifacts data without throwing errors.
  */
 export const extractLoggedTablesFromRunTags = (runTags: Record<string, KeyValueEntity>) => {
   const rawLoggedArtifactsDeclaration = runTags?.[MLFLOW_LOGGED_ARTIFACTS_TAG]?.value;
   const tablesInRun: Set<string> = new Set();
-  if (rawLoggedArtifactsDeclaration) {
-    try {
-      const loggedArtifacts: RunLoggedArtifactsDeclaration = JSON.parse(rawLoggedArtifactsDeclaration);
 
-      loggedArtifacts
-        .filter(({ type }) => type === RunLoggedArtifactType.TABLE)
-        .forEach(({ path }) => {
-          tablesInRun.add(path);
-        });
-    } catch (error) {
-      if (error instanceof SyntaxError) {
-        throw new SyntaxError(`The "${MLFLOW_LOGGED_ARTIFACTS_TAG}" tag is malformed!`);
-      }
-      throw error;
+  if (!rawLoggedArtifactsDeclaration) {
+    return Array.from(tablesInRun);
+  }
+
+  try {
+    const parsedValue = JSON.parse(rawLoggedArtifactsDeclaration);
+
+    if (!Array.isArray(parsedValue)) {
+      console.warn(`Malformed ${MLFLOW_LOGGED_ARTIFACTS_TAG} tag detected: expected an array`);
+      return Array.from(tablesInRun);
+    }
+
+    const validArtifacts = parsedValue.filter(
+      (item: unknown) =>
+        typeof item === 'object' && item !== null && typeof (item as Record<string, unknown>)['path'] === 'string',
+    );
+
+    validArtifacts
+      .filter((artifact: unknown) => (artifact as Record<string, unknown>)['type'] === RunLoggedArtifactType.TABLE)
+      .forEach((artifact: unknown) => {
+        tablesInRun.add((artifact as Record<string, string>)['path']);
+      });
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      console.warn(`Malformed ${MLFLOW_LOGGED_ARTIFACTS_TAG} tag detected: JSON parsing failed`);
+    } else {
+      console.warn(`Error parsing ${MLFLOW_LOGGED_ARTIFACTS_TAG} tag:`, error);
     }
   }
+
   return Array.from(tablesInRun);
 };
